@@ -1,0 +1,126 @@
+name: Build
+
+# Every push and pull request builds the exe. A pushed version tag (v1.2.3) also signs it through
+# SignPath (once configured, see docs/RELEASING.md) and attaches it to a draft GitHub release.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build exe
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path src/OpenSoundcore/OpenSoundcore.csproj -XPath '//Version').Node.InnerText
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match <Version>$version</Version> in OpenSoundcore.csproj"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Upload unsigned exe
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenSoundcore-unsigned
+          path: dist/OpenSoundcore.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Sign and publish release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write      # create the release and upload the exe
+      actions: read        # SignPath downloads the unsigned artifact
+      id-token: write      # build provenance attestation
+      attestations: write
+    env:
+      SIGNING_CONFIGURED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - name: Sign with SignPath
+        if: env.SIGNING_CONFIGURED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          wait-for-completion: true
+          # every release is approved by hand in SignPath: give the approver an hour
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: out
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+
+      - name: Download unsigned exe
+        if: env.SIGNING_CONFIGURED != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: OpenSoundcore-unsigned
+          path: out
+
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem out -Recurse -Filter OpenSoundcore.exe | Select-Object -First 1
+          if (-not $exe) { throw "OpenSoundcore.exe was not found in the downloaded artifact" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe.FullName dist/OpenSoundcore.exe
+          $signature = Get-AuthenticodeSignature dist/OpenSoundcore.exe
+          if ($env:SIGNING_CONFIGURED -eq 'true') {
+            if ($signature.Status -ne 'Valid') { throw "The signature is not valid: $($signature.Status) $($signature.StatusMessage)" }
+            "Signed by: $($signature.SignerCertificate.Subject)" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "::warning::SignPath is not configured, so this release is NOT signed (see docs/RELEASING.md)."
+            "**Not signed:** SignPath is not configured (see docs/RELEASING.md)." >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/OpenSoundcore.exe
+
+      - name: Attach to a draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $hash = (Get-FileHash dist/OpenSoundcore.exe -Algorithm SHA256).Hash
+          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG dist/OpenSoundcore.exe --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            $notes = "``OpenSoundcore.exe``: Windows 10 2004+ / Windows 11, x64, self-contained (.NET is not required).`nSHA-256: ``$hash``"
+            gh release create $env:TAG dist/OpenSoundcore.exe --draft --title "OpenSoundcore $env:VERSION" --notes $notes --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed ($LASTEXITCODE)" }
+          "SHA-256: ``$hash``" >> $env:GITHUB_STEP_SUMMARY

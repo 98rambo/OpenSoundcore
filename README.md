@@ -159,6 +159,26 @@ The same actions can be bound to global keyboard shortcuts on the **Keyboard sho
   rejected, the app shows an error and the checkbox reverts.
 - Only one pair of headphones is controlled at a time.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+**Status:** signing is being set up. Releases up to 1.0.1 are not signed.
+
+- Release files are built from this repository by the [Build workflow](.github/workflows/build.yml) on
+  GitHub-hosted runners. Nothing is built or signed on a developer's machine.
+- Every signing request is approved by hand.
+- Committers and reviewers: [98rambo](https://github.com/98rambo)
+- Approvers: [98rambo](https://github.com/98rambo)
+
+The release process is described in [docs/RELEASING.md](docs/RELEASING.md).
+
+**Privacy policy.** This program will not transfer any information to other networked systems unless
+specifically requested by the user or the person installing or operating it. It talks only to the
+headphones you select, over Bluetooth. The HTTP API is off by default, and when it's on it only answers
+requests from this PC unless you allow access from the local network.
+
 ## Building
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).

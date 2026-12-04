@@ -13,6 +13,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>1.0.1</Version>
+    <!-- keep ProductVersion equal to Version (no "+commit" suffix): SignPath checks it against the release tag -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>OpenSoundcore</Product>
     <Description>Desktop control center for Soundcore headphones</Description>
     <Copyright>GPL-3.0-or-later</Copyright>
