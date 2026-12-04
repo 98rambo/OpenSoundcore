@@ -2,8 +2,9 @@
 
 **English** | [Русский](README.ru.md)
 
-A lightweight Windows tray app for **Soundcore** earbuds. It ships as a single `.exe` with no installer,
-no account and no cloud, and talks to the earbuds directly over Bluetooth.
+A lightweight Windows tray app for **Soundcore** headphones: earbuds, open-ear and over-ear models.
+It ships as a single `.exe` with no installer, no account and no cloud. It talks to the headphones
+directly over Bluetooth, using the same control protocol as the official soundcore app.
 
 The feature set follows [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) (a similar app for
 Huawei FreeBuds). The Soundcore protocol is ported from [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30).
@@ -12,22 +13,29 @@ Huawei FreeBuds). The Soundcore protocol is ported from [OpenSCQ30](https://gith
 
 ## Features
 
-- **Tray icon** with a battery bar and connection state. Its menu shows battery levels, EQ presets,
-  gaming mode, multipoint devices and connect / disconnect. Optional per-earbud battery numbers in the tray.
-- **Notifications** on connect and on low battery.
+- **Tray icon** with a battery bar and connection state. Its menu shows battery levels, noise canceling
+  modes, EQ presets, gaming mode, multipoint devices and connect / disconnect. Optional per-earbud battery
+  numbers in the tray.
+- **Noise canceling**: switch between noise canceling, transparency and normal mode from the tray menu,
+  a keyboard shortcut or the HTTP API.
+- **On-connect defaults**: pick a noise canceling mode, an EQ preset and a gaming mode state that are
+  applied every time the headphones connect. For example, headphones that always power on with noise
+  canceling can switch to normal mode right after they connect.
 - **Equalizer**: 22 Soundcore presets plus your own 8-band curve. Drag the points with the mouse,
   save and load your curves, adjust the left / right volume balance.
 - **Touch controls**: single, double and triple tap and long press for each earbud, plus a reset to
   factory defaults.
 - **Multipoint**: turn it on or off, see the paired devices, and connect, disconnect or forget them.
-- **Other settings**: voice prompts, gaming mode (low latency) and auto power off.
-- **On-connect defaults**: pick a noise-canceling mode, an EQ preset and a gaming mode state that are
-  applied every time the earbuds connect. For example, earbuds with ANC always start in noise canceling.
-- **Connect / disconnect the earbuds from Windows** right from the tray, with no third-party tools.
+- **Other settings**: voice prompts, gaming mode (low latency), auto power off and lights.
+- **Notifications** on connect and on low battery.
+- **Connect / disconnect the headphones from Windows** right from the tray, with no third-party tools.
 - **Global keyboard shortcuts** for every action.
 - **HTTP API** for scripts, Stream Deck, home automation and so on.
 - Start with Windows, light and dark themes, English and Russian UI.
 - **Diagnostics**: decoded device state, packet log, raw packet sender and a one-click report.
+
+The app only shows the settings your headphones actually report, so the set of pages depends on the
+model. See [Compatibility](#compatibility).
 
 | | |
 |---|---|
@@ -36,34 +44,50 @@ Huawei FreeBuds). The Soundcore protocol is ported from [OpenSCQ30](https://gith
 
 <p align="center"><img src="docs/screenshots/tray-menu.png" alt="Tray menu" width="300"></p>
 
-## Supported devices
+## Compatibility
 
-| Model | Status |
+Soundcore headphones share one control protocol: the app opens the vendor's Bluetooth service and
+exchanges the same packets as the official app. That's why it isn't tied to a single model. What differs
+between models is the layout of the state packet, the block in which the headphones report their battery,
+EQ, button settings and so on. The layout decides which pages the app can fill in.
+
+| Feature | Works on |
 |---|---|
-| soundcore **V40i** (A3878) | Tested on real hardware |
-| soundcore **V20i** (A3876) | Same protocol as the V40i, expected to work (not tested) |
-| Other Soundcore models | Not supported yet. The "Generic" profile on the Diagnostics page may show battery and firmware only |
+| Connection and auto-reconnect, tray, notifications, keyboard shortcuts, HTTP API, diagnostics | Any Soundcore headphones with the vendor control service |
+| Noise canceling, transparency and normal mode, the on-connect mode | Models with ANC, both earbuds and over-ear. The app detects support on the first connection |
+| Battery levels and firmware version | Earbuds that use the common Soundcore state layout |
+| Equalizer, touch controls, multipoint, voice prompts, gaming mode, auto power off, lights | Models whose full state layout is implemented. At the moment that's the V-series layout |
 
-OpenSCQ30 supports many more Soundcore models. Porting them is mostly a matter of adding their state
-layouts to `Protocol/`. Pull requests are welcome.
+Tested on hardware: **soundcore V40i** (A3878), with the full feature set. Users also report that noise
+canceling modes and the on-connect mode work on over-ear Soundcore headphones.
 
-### Notes on the V40i
+**Tried it on another model?** Please open an issue with the report from the **Diagnostics** page
+(the **Save report…** button), even if everything works. It shows which parts of the state the app
+understood and helps add the model properly.
+
+**Adding a model.** OpenSCQ30 describes the state layouts of many more Soundcore models. Porting one is
+mostly a matter of adding its layout to `Protocol/`. Pull requests are welcome.
+
+<details>
+<summary>Model notes: soundcore V40i</summary>
 
 - The V40i has an open-ear design and **no noise-canceling modes**. It answers the sound-mode request
   with an empty stub, so the noise-canceling option on the "On connect" page is disabled for it.
-  It turns on automatically for models that report ANC support.
 - **The gaming mode byte is inverted** on the V40i: `0` means low latency. A latency test confirmed
   it: writing `1` added about 200 ms. The app handles this for the A3878. Other models keep the
   OpenSCQ30 behaviour, where `1` means on.
 - The V40i rejects the **LDAC** command, so LDAC can't be switched from here.
 - The V40i has no lights, so the lights section is hidden.
+- The **V20i** (A3876) uses the same protocol and is expected to work, but hasn't been tested.
+
+</details>
 
 ## Download and usage
 
-1. Pair the earbuds in Windows (**Settings → Bluetooth & devices**).
+1. Pair the headphones in Windows (**Settings → Bluetooth & devices**).
 2. Download `OpenSoundcore.exe` from the [Releases](../../releases/latest) page and run it.
-3. Pick your earbuds on the **Overview** page. From then on the app connects automatically whenever the
-   earbuds connect to the PC.
+3. Pick your headphones on the **Overview** page. From then on the app connects automatically whenever
+   the headphones connect to the PC.
 
 Requirements: Windows 10 version 2004 (build 19041) or later, or Windows 11, x64. The exe is
 self-contained, so .NET doesn't need to be installed.
@@ -78,7 +102,7 @@ Starting the exe again doesn't open a second copy. It brings up the window of th
 | Option | Description |
 |---|---|
 | `--minimized` | Start in the tray without opening the window (used by "Start with Windows") |
-| `--demo` | Demo mode: simulates a V40i, so no real earbuds are needed |
+| `--demo` | Demo mode: simulates open-ear earbuds (a V40i), so no real headphones are needed |
 | `--demo-anc` | Demo mode that simulates a model with noise canceling |
 | `--lang en\|ru` | UI language for this run |
 | `--theme system\|light\|dark` | Theme for this run |
@@ -100,25 +124,26 @@ PC can reach it unless you allow access from the local network.
 Actions: `toggle_connect`, `connect`, `disconnect`, `next_mode`, `mode_noise_canceling`,
 `mode_transparency`, `mode_normal`, `next_eq`, `prev_eq`, `eq_signature`, `eq_custom`,
 `toggle_gaming_mode`, `toggle_voice_prompt`, `toggle_dual_connections`, `refresh`, `show_settings`.
+An action the connected model doesn't support returns an error.
 
 If you set a secret, pass it in the `X-Secret` header or as `?secret=...`.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:21201/state
-Invoke-RestMethod http://127.0.0.1:21201/toggle_gaming_mode
+Invoke-RestMethod http://127.0.0.1:21201/mode_transparency
 ```
 
 The same actions can be bound to global keyboard shortcuts on the **Keyboard shortcuts** page.
 
 ## Known limitations
 
-- **Voice prompts on the V40i**: during testing the earbuds rejected a write of the value they already
-  had. It isn't confirmed yet whether turning voice prompts on and off works. If the command is
-  rejected, the app shows an error and the checkbox reverts.
 - **Connect / disconnect from Windows** uses the Windows Bluetooth audio driver
   (`KSPROPSETID_BtAudio`). It finds the device's audio endpoint, but the actual reconnect and disconnect
   haven't been verified on hardware yet.
-- Only one pair of earbuds is controlled at a time.
+- **Voice prompts on the V40i**: during testing the earbuds rejected a write of the value they already
+  had. It isn't confirmed yet whether turning voice prompts on and off works. If the command is
+  rejected, the app shows an error and the checkbox reverts.
+- Only one pair of headphones is controlled at a time.
 
 ## Building
 
@@ -156,7 +181,7 @@ The checksum is the low byte of the sum of all preceding bytes.
 
 | Folder | Contents |
 |---|---|
-| `src/OpenSoundcore/Protocol/` | Packet framing, V-series state parsing, equalizer (including DRC), commands |
+| `src/OpenSoundcore/Protocol/` | Packet framing, state parsing (common part and the V-series layout), equalizer (including DRC), commands |
 | `src/OpenSoundcore/Bluetooth/` | RFCOMM link, demo transport, Windows audio connect / disconnect |
 | `src/OpenSoundcore/Services/` | Connection manager with auto-reconnect, actions, hotkeys, HTTP server, config, log, localization |
 | `src/OpenSoundcore/UI/` | Settings window, tray, custom controls such as the EQ graph |
