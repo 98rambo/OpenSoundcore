@@ -12,7 +12,7 @@
     <RootNamespace>OpenSoundcore</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>OpenSoundcore</Product>
     <Description>Desktop control center for Soundcore headphones</Description>
     <Copyright>GPL-3.0-or-later</Copyright>
