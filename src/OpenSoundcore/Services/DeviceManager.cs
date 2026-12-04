@@ -12,6 +12,12 @@ public enum ConnectionStatus { NoDevice, Disconnected, Connecting, Connected }
 /// </summary>
 public sealed class DeviceManager : IDisposable
 {
+    /// <summary>Pause between Windows reporting the Bluetooth link and the first control connection attempt.</summary>
+    private static readonly TimeSpan LinkSettleDelay = TimeSpan.FromMilliseconds(500);
+    /// <summary>For this long after the link comes up, failed attempts are retried every <see cref="FastRetryInterval"/>.</summary>
+    private static readonly TimeSpan FastRetryWindow = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan FastRetryInterval = TimeSpan.FromSeconds(1);
+
     private readonly SynchronizationContext _ui;
     private readonly bool _demo;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
@@ -23,6 +29,8 @@ public sealed class DeviceManager : IDisposable
     private bool _userDisconnected;
     private int _failures;
     private DateTime _nextAttempt = DateTime.MinValue;
+    private DateTime? _linkUpAt;
+    private int _linkGeneration;
     private bool _disposed;
 
     public ConnectionStatus Status { get; private set; } = ConnectionStatus.NoDevice;
@@ -129,17 +137,44 @@ public sealed class DeviceManager : IDisposable
     {
         bool connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
         Log.Info($"Bluetooth link is now {(connected ? "connected" : "disconnected")}");
+        int generation = Interlocked.Increment(ref _linkGeneration);
         if (connected)
         {
             _userDisconnected = false;
             _failures = 0;
             _nextAttempt = DateTime.MinValue;
-            if (Config.Current.AutoConnect)
-                _ = Task.Delay(1500).ContinueWith(_ => ConnectAsync(userInitiated: false));
+            _linkUpAt = DateTime.UtcNow;
+            if (Config.Current.AutoConnect) _ = ConnectAfterLinkUpAsync(generation);
         }
         else
         {
+            _linkUpAt = null;
             _ = DisconnectControlAsync(userInitiated: false);
+        }
+    }
+
+    /// <summary>
+    /// The headphones have just connected to Windows. Their control channel often isn't ready in the
+    /// first second, so failed attempts are retried every second for a while instead of going through
+    /// the regular back-off (4 s, 8 s, 16 s...), which used to delay the "on connect" defaults.
+    /// </summary>
+    private async Task ConnectAfterLinkUpAsync(int generation)
+    {
+        await Task.Delay(LinkSettleDelay);
+        var deadline = DateTime.UtcNow + FastRetryWindow;
+        bool Current() => generation == Volatile.Read(ref _linkGeneration) && !_disposed && !_userDisconnected
+                          && Config.Current.AutoConnect;
+        while (Current() && _session == null && DateTime.UtcNow < deadline)
+        {
+            await ConnectAsync(userInitiated: false);
+            if (_session != null) return;
+            await Task.Delay(FastRetryInterval);
+        }
+        if (Current() && _session == null)
+        {
+            // still nothing: let the poll timer take over, starting from the first back-off step
+            _failures = 1;
+            _nextAttempt = DateTime.UtcNow.AddSeconds(4);
         }
     }
 
@@ -192,8 +227,8 @@ public sealed class DeviceManager : IDisposable
                 () => Config.Current.Profile == "generic");
             session.StateChanged += OnSessionState;
             session.Closed += e => OnSessionClosed(session, e);
-            await session.InitializeAsync(_connectCts.Token);
-            await ApplyDefaultsAsync(session);
+            await session.InitializeAsync(_connectCts.Token, () => ApplyDefaultSoundModeAsync(session));
+            await ApplyOtherDefaultsAsync(session);
 
             _session = session;
             _failures = 0;
@@ -226,8 +261,12 @@ public sealed class DeviceManager : IDisposable
         }
     }
 
-    /// <summary>Applies the "on connect" defaults chosen by the user (sound mode, EQ, gaming mode).</summary>
-    private async Task ApplyDefaultsAsync(SoundcoreSession session)
+    /// <summary>
+    /// Applies the "on connect" noise canceling mode. Called by the session as soon as the modes are known,
+    /// before the rest of the state is loaded, because the headphones start in their own mode and the user
+    /// hears it until this runs.
+    /// </summary>
+    private async Task ApplyDefaultSoundModeAsync(SoundcoreSession session)
     {
         var c = Config.Current;
         var state = session.Snapshot();
@@ -236,35 +275,44 @@ public sealed class DeviceManager : IDisposable
         if (key != null && (!c.SoundModeSupport.TryGetValue(key, out var known) || known != supportsModes))
             Post(() => Config.Update(cfg => cfg.SoundModeSupport[key] = supportsModes));
 
-        async Task Try(string what, Func<Task> action)
-        {
-            try
-            {
-                await action();
-                Log.Info("Applied default " + what);
-            }
-            catch (Exception e)
-            {
-                Log.Warn($"Failed to apply default {what}: {e.Message}");
-            }
-        }
-
         if (supportsModes && SoundModeByte(c.DefaultSoundMode) is { } mode && state.SoundModes!.Ambient != mode)
-            await Try("sound mode " + c.DefaultSoundMode, () => session.SetAmbientModeAsync(mode));
+            await TryApplyDefaultAsync("sound mode " + c.DefaultSoundMode, () => session.SetAmbientModeAsync(mode));
+    }
+
+    /// <summary>Applies the remaining "on connect" defaults (EQ, gaming mode) once the session is fully loaded.</summary>
+    private async Task ApplyOtherDefaultsAsync(SoundcoreSession session)
+    {
+        var c = Config.Current;
+        var state = session.Snapshot();
 
         if (c.DefaultEqPreset >= 0 && state.Equalizer != null)
         {
             var id = (ushort)c.DefaultEqPreset;
             if (id == VSeries.CustomPresetId)
-                await Try("custom EQ", () => session.SetEqualizerAsync(id, c.LastCustomEq ?? new short[8]));
+                await TryApplyDefaultAsync("custom EQ", () => session.SetEqualizerAsync(id, c.LastCustomEq ?? new short[8]));
             else if (VSeries.FindPreset(id) != null && state.Equalizer.PresetId != id)
-                await Try("EQ preset " + id, () => session.SetEqualizerAsync(id, null));
+                await TryApplyDefaultAsync("EQ preset " + id, () => session.SetEqualizerAsync(id, null));
         }
 
         if (c.DefaultGamingMode is "on" or "off" && state.GamingMode != null)
         {
             bool wanted = c.DefaultGamingMode == "on";
-            if (state.GamingMode != wanted) await Try("gaming mode", () => session.SetGamingModeAsync(wanted));
+            if (state.GamingMode != wanted) await TryApplyDefaultAsync("gaming mode", () => session.SetGamingModeAsync(wanted));
+        }
+    }
+
+    private async Task TryApplyDefaultAsync(string what, Func<Task> action)
+    {
+        try
+        {
+            await action();
+            // the delay since the link came up is what the user perceives, so log it for bug reports
+            var since = _linkUpAt is { } up ? $" ({(DateTime.UtcNow - up).TotalSeconds:0.0} s after the Bluetooth link came up)" : "";
+            Log.Info($"Applied default {what}{since}");
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Failed to apply default {what}: {e.Message}");
         }
     }
 

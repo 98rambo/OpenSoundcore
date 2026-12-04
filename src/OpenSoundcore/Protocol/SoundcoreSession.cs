@@ -42,11 +42,19 @@ public sealed class SoundcoreSession : IDisposable
 
     // ------------------------------------------------------------------ lifecycle
 
-    public async Task InitializeAsync(CancellationToken token)
+    /// <summary>
+    /// Reads the device state. <paramref name="onSoundModesKnown"/> runs as soon as the state and the noise
+    /// canceling modes are known, before the optional requests below: models that ignore one of those take
+    /// up to 3 s per request (retries), and the "on connect" sound mode should not wait for that.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken token, Func<Task>? onSoundModesKnown = null)
     {
         _transport.Start();
         var statePacket = await RequestAsync(Commands.RequestState, [], token: token);
         ApplyStatePacket(statePacket.Body);
+
+        await RequestSoundModesAsync(token);
+        if (onSoundModesKnown != null) await onSoundModesKnown();
 
         try
         {
@@ -73,6 +81,14 @@ public sealed class SoundcoreSession : IDisposable
             }
         }
 
+        bool dual;
+        lock (_stateLock) dual = _state.DualConnectionsEnabled == true;
+        if (dual) await RefreshDualDevicesAsync(token);
+        Publish();
+    }
+
+    private async Task RequestSoundModesAsync(CancellationToken token)
+    {
         try
         {
             var modes = await RequestAsync(Commands.SoundModes, [], token: token);
@@ -86,11 +102,6 @@ public sealed class SoundcoreSession : IDisposable
         {
             Log.Info("Sound modes are not supported: " + e.Message);
         }
-
-        bool dual;
-        lock (_stateLock) dual = _state.DualConnectionsEnabled == true;
-        if (dual) await RefreshDualDevicesAsync(token);
-        Publish();
     }
 
     public async Task RefreshAsync()

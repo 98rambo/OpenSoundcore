@@ -85,28 +85,56 @@ public sealed class RfcommLink : IPacketTransport
 
     public static async Task<RfcommLink> ConnectAsync(BluetoothDevice device, CancellationToken token)
     {
+        // The cached SDP record (saved by Windows when the device was paired) is available instantly. An
+        // uncached lookup asks the headphones over the air and can take seconds right after they connect,
+        // which delays the "on connect" defaults, so it is only used when the cached record doesn't work.
+        var (cached, _) = await FindServiceAsync(device, BluetoothCacheMode.Cached, token);
+        if (cached != null)
+        {
+            try
+            {
+                return await OpenAsync(cached, token);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Log.Info($"Connecting via the cached RFCOMM record failed, refreshing it: {e.Message}");
+            }
+        }
+
+        var (fresh, error) = await FindServiceAsync(device, BluetoothCacheMode.Uncached, token);
+        if (fresh == null)
+            throw new InvalidOperationException(error ?? "The device does not expose a Soundcore RFCOMM service");
+        return await OpenAsync(fresh, token);
+    }
+
+    private static async Task<(RfcommDeviceService? Service, string? Error)> FindServiceAsync(
+        BluetoothDevice device, BluetoothCacheMode mode, CancellationToken token)
+    {
         RfcommDeviceServicesResult services;
         try
         {
-            services = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached).AsTask(token);
-            if (services.Error != BluetoothError.Success || services.Services.Count == 0)
-                services = await device.GetRfcommServicesAsync(BluetoothCacheMode.Cached).AsTask(token);
+            services = await device.GetRfcommServicesAsync(mode).AsTask(token);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Log.Warn($"Uncached RFCOMM lookup failed: {e.Message}");
-            services = await device.GetRfcommServicesAsync(BluetoothCacheMode.Cached).AsTask(token);
+            Log.Warn($"{mode} RFCOMM lookup failed: {e.Message}");
+            return (null, $"RFCOMM service lookup failed: {e.Message}");
+        }
+        if (services.Error != BluetoothError.Success)
+        {
+            Log.Info($"{mode} RFCOMM lookup failed: {services.Error}");
+            return (null, $"RFCOMM service lookup failed: {services.Error}");
         }
 
-        if (services.Error != BluetoothError.Success)
-            throw new InvalidOperationException($"RFCOMM service lookup failed: {services.Error}");
-
         var list = services.Services.ToList();
-        Log.Info("RFCOMM services: " + string.Join(", ", list.Select(s => s.ServiceId.Uuid)));
+        Log.Info($"RFCOMM services ({mode}): " + string.Join(", ", list.Select(s => s.ServiceId.Uuid)));
         var service = list.FirstOrDefault(s => s.ServiceId.Uuid.ToString().StartsWith(VendorUuidPrefix, StringComparison.OrdinalIgnoreCase))
-                      ?? list.FirstOrDefault(s => s.ServiceId.Uuid == SerialPortUuid)
-                      ?? throw new InvalidOperationException("The device does not expose a Soundcore RFCOMM service");
+                      ?? list.FirstOrDefault(s => s.ServiceId.Uuid == SerialPortUuid);
+        return (service, null);
+    }
 
+    private static async Task<RfcommLink> OpenAsync(RfcommDeviceService service, CancellationToken token)
+    {
         var socket = new StreamSocket();
         try
         {
