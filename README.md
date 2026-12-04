@@ -2,6 +2,11 @@
 
 **English** | [Русский](README.ru.md)
 
+[![Download OpenSoundcore.exe](https://img.shields.io/github/v/release/98rambo/OpenSoundcore?label=Download%20OpenSoundcore.exe&style=for-the-badge&logo=windows&color=2D7FF9)](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)
+
+**[Download the latest version](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)**
+(Windows 10 / 11, x64, nothing to install) · [all releases and changes](https://github.com/98rambo/OpenSoundcore/releases)
+
 A lightweight Windows tray app for **Soundcore** headphones: earbuds, open-ear and over-ear models.
 It ships as a single `.exe` with no installer, no account and no cloud. It talks to the headphones
 directly over Bluetooth, using the same control protocol as the official soundcore app.
@@ -85,14 +90,23 @@ mostly a matter of adding its layout to `Protocol/`. Pull requests are welcome.
 ## Download and usage
 
 1. Pair the headphones in Windows (**Settings → Bluetooth & devices**).
-2. Download `OpenSoundcore.exe` from the [Releases](../../releases/latest) page and run it.
+2. [Download `OpenSoundcore.exe`](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)
+   and run it. No installation is needed.
 3. Pick your headphones on the **Overview** page. From then on the app connects automatically whenever
    the headphones connect to the PC.
 
 Requirements: Windows 10 version 2004 (build 19041) or later, or Windows 11, x64. The exe is
 self-contained, so .NET doesn't need to be installed.
 
-The exe isn't code-signed, so Windows SmartScreen may warn on first launch. Click **More info → Run anyway**.
+The exe isn't code-signed yet, so Windows may warn about it:
+
+- the browser may say the file **isn't commonly downloaded**. Choose **Keep**;
+- on first launch, Windows SmartScreen may show **Windows protected your PC**. Click
+  **More info → Run anyway**.
+
+This warning means Windows hasn't seen the file before. It isn't a virus detection. To check that the
+file is the original one, compare its SHA-256 with the one in the release notes:
+`Get-FileHash OpenSoundcore.exe`.
 
 Settings and the log are stored in `%APPDATA%\OpenSoundcore\` (`config.json`, `OpenSoundcore.log`).
 Starting the exe again doesn't open a second copy. It brings up the window of the running one.

@@ -2,6 +2,11 @@
 
 [English](README.md) | **Русский**
 
+[![Скачать OpenSoundcore.exe](https://img.shields.io/github/v/release/98rambo/OpenSoundcore?label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20OpenSoundcore.exe&style=for-the-badge&logo=windows&color=2D7FF9)](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)
+
+**[Скачать последнюю версию](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)**
+(Windows 10 / 11, x64, установка не нужна) · [все релизы и изменения](https://github.com/98rambo/OpenSoundcore/releases)
+
 Лёгкое приложение для Windows, которое управляет наушниками **Soundcore**: внутриканальными, открытыми
 и полноразмерными. Это один exe-файл, который живёт в системном трее: без установщика, аккаунта и облака.
 С наушниками приложение общается напрямую по Bluetooth, тем же протоколом управления, что и официальное
@@ -87,15 +92,23 @@
 ## Скачивание и запуск
 
 1. Сопрягите наушники в Windows (**Параметры → Bluetooth и устройства**).
-2. Скачайте `OpenSoundcore.exe` со страницы [Releases](../../releases/latest) и запустите его.
+2. [Скачайте `OpenSoundcore.exe`](https://github.com/98rambo/OpenSoundcore/releases/latest/download/OpenSoundcore.exe)
+   и запустите его. Устанавливать ничего не нужно.
 3. Выберите наушники на странице **«Обзор»**. Дальше приложение будет подключаться к ним автоматически,
    как только они подключатся к ПК.
 
 Требования: Windows 10 версии 2004 (сборка 19041) или новее либо Windows 11, x64. Exe самодостаточный,
 устанавливать .NET не нужно.
 
-У exe нет цифровой подписи, поэтому при первом запуске SmartScreen может показать предупреждение.
-Нажмите **Подробнее → Выполнить в любом случае**.
+У exe пока нет цифровой подписи, поэтому Windows может предупредить:
+
+- браузер может написать, что файл **скачивают нечасто**. Выберите **Сохранить**;
+- при первом запуске SmartScreen может показать окно **«Система Windows защитила ваш компьютер»**.
+  Нажмите **Подробнее → Выполнить в любом случае**.
+
+Такое предупреждение означает, что Windows ещё не встречала этот файл. Это не обнаружение вируса.
+Чтобы убедиться, что файл оригинальный, сравните его SHA-256 с указанным в описании релиза:
+`Get-FileHash OpenSoundcore.exe`.
 
 Настройки и журнал хранятся в `%APPDATA%\OpenSoundcore\` (`config.json`, `OpenSoundcore.log`).
 Повторный запуск exe не создаёт вторую копию, а открывает окно уже запущенной.
