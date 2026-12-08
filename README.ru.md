@@ -166,7 +166,7 @@ Invoke-RestMethod http://127.0.0.1:21201/mode_transparency
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
 [SignPath Foundation](https://signpath.org/).
 
-**Статус:** подпись настраивается. Релизы до 1.0.1 включительно не подписаны.
+**Статус:** подпись настраивается. Релизы до 1.0.2 включительно не подписаны.
 
 - Файлы релизов собираются из этого репозитория [сборкой в GitHub Actions](.github/workflows/build.yml)
   на серверах GitHub. На компьютерах разработчиков ничего не собирается и не подписывается.

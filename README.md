@@ -165,7 +165,7 @@ The same actions can be bound to global keyboard shortcuts on the **Keyboard sho
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
 [SignPath Foundation](https://signpath.org/).
 
-**Status:** signing is being set up. Releases up to 1.0.1 are not signed.
+**Status:** signing is being set up. Releases up to 1.0.2 are not signed.
 
 - Release files are built from this repository by the [Build workflow](.github/workflows/build.yml) on
   GitHub-hosted runners. Nothing is built or signed on a developer's machine.
