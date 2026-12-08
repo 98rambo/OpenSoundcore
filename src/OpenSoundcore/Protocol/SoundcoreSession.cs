@@ -237,7 +237,8 @@ public sealed class SoundcoreSession : IDisposable
             parsed.Serial ??= _state.Serial;
             parsed.ModelId ??= _state.ModelId;
             parsed.SoundModes = _state.SoundModes;
-            if (parsed.GamingMode is bool raw) parsed.GamingMode = raw ^ VSeries.GamingModeInverted(parsed.ModelId);
+            if (parsed.GamingMode is bool gaming && gaming != _state.GamingMode)
+                Log.Info($"Earbuds report gaming mode {(gaming ? "on" : "off")} (model {parsed.ModelId ?? "unknown"})");
             _state = parsed;
         }
         foreach (var note in parsed.ParseNotes) Log.Warn("State parser: " + note);
@@ -294,7 +295,7 @@ public sealed class SoundcoreSession : IDisposable
         }
         else if (c == Commands.GamingModeUpdate && body.Length >= 1)
         {
-            lock (_stateLock) _state.GamingMode = (body[0] == 1) ^ VSeries.GamingModeInverted(_state.ModelId);
+            lock (_stateLock) _state.GamingMode = body[0] == 1;
         }
         else if (c == Commands.DualDevices && body.Length >= 2)
         {
@@ -417,8 +418,8 @@ public sealed class SoundcoreSession : IDisposable
 
     public async Task SetGamingModeAsync(bool enabled)
     {
-        bool raw = enabled ^ VSeries.GamingModeInverted(Snapshot().ModelId);
-        await RequestAsync(Commands.SetGamingMode, [(byte)(raw ? 1 : 0)]);
+        Log.Info($"Setting gaming mode {(enabled ? "on" : "off")}, model {Snapshot().ModelId ?? "unknown"}");
+        await RequestAsync(Commands.SetGamingMode, [(byte)(enabled ? 1 : 0)]);
         Mutate(s => s.GamingMode = enabled);
     }
 

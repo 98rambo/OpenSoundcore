@@ -29,7 +29,7 @@ public sealed class AppActions
             new("prev_eq", L.T("Previous equalizer preset"), () => CycleEqualizerAsync(-1), HasEqualizer),
             new("eq_signature", L.T("Equalizer: Soundcore Signature"), () => SetPresetAsync(0), HasEqualizer),
             new("eq_custom", L.T("Equalizer: custom curve"), SetCustomAsync, HasEqualizer),
-            new("toggle_gaming_mode", L.T("Toggle gaming mode"), () => ToggleAsync(s => s.GamingMode, (x, v) => x.SetGamingModeAsync(v)), () => _manager.State?.GamingMode != null),
+            new("toggle_gaming_mode", L.T("Toggle gaming mode"), ToggleGamingModeAsync, () => _manager.State?.GamingMode != null),
             new("toggle_voice_prompt", L.T("Toggle voice prompts"), () => ToggleAsync(s => s.VoicePrompt, (x, v) => x.SetVoicePromptAsync(v)), () => _manager.State?.VoicePrompt != null),
             new("toggle_dual_connections", L.T("Toggle multipoint connection"), () => ToggleAsync(s => s.DualConnectionsEnabled, (x, v) => x.SetDualConnectionsAsync(v)), () => _manager.State?.DualConnectionsEnabled != null),
             new("refresh", L.T("Refresh device state"), () => _manager.RunAsync(s => s.RefreshAsync()), () => _manager.IsConnected),
@@ -87,6 +87,9 @@ public sealed class AppActions
         var bands = Config.Current.LastCustomEq ?? new short[8];
         return _manager.RunAsync(s => s.SetEqualizerAsync(VSeries.CustomPresetId, bands));
     }
+
+    private Task ToggleGamingModeAsync() =>
+        _manager.State?.GamingMode is bool current ? _manager.SetGamingModeAsync(!current) : Task.CompletedTask;
 
     private Task ToggleAsync(Func<DeviceState, bool?> get, Func<SoundcoreSession, bool, Task> set)
     {

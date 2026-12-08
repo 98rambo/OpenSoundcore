@@ -62,11 +62,11 @@ public static class VSeries
     public static readonly int[] AutoPowerOffMinutes = [10, 20, 30, 60];
 
     /// <summary>
-    /// Models whose gaming-mode byte is inverted (0 = low latency). Measured on the V40i (A3878):
-    /// writing 1 to 01 87 made audio ~200 ms slower, writing 0 made it fast. OpenSCQ30 treats the
-    /// byte as 1 = on, which is kept for the other models (e.g. the A3876 / V20i).
+    /// Models that acknowledge a gaming-mode change on a long-lived control connection but only start using
+    /// it when the command arrives on a freshly opened one. Seen on the V40i (A3878) in a short click test, which
+    /// the slow buffer change of gaming mode may have skewed; kept as a precaution since it only costs a second.
     /// </summary>
-    public static bool GamingModeInverted(string? modelId) => modelId == "A3878";
+    public static bool GamingModeNeedsFreshConnection(string? modelId) => modelId == "A3878";
     public static readonly string[] LightModes = ["LightOn", "Breathing", "Flash", "MusicFollows"];
 
     public static readonly (PressKind Kind, ButtonSide Side)[] ButtonOrder =

@@ -78,9 +78,10 @@ mostly a matter of adding its layout to `Protocol/`. Pull requests are welcome.
 
 - The V40i has an open-ear design and **no noise-canceling modes**. It answers the sound-mode request
   with an empty stub, so the noise-canceling option on the "On connect" page is disabled for it.
-- **The gaming mode byte is inverted** on the V40i: `0` means low latency. A latency test confirmed
-  it: writing `1` added about 200 ms. The app handles this for the A3878. Other models keep the
-  OpenSCQ30 behaviour, where `1` means on.
+- **Gaming mode doesn't lower latency right away** on the V40i. After the sound starts it begins with the
+  usual buffer and shrinks it over about a minute. In an acoustic loopback test it was briefly *slower*
+  than normal mode for the first ~25 s, then pulled ahead and settled about 150 ms lower. A short click test
+  taken right after switching can therefore make it look inverted. It isn't: `1` means on, as in OpenSCQ30.
 - The V40i rejects the **LDAC** command, so LDAC can't be switched from here.
 - The V40i has no lights, so the lights section is hidden.
 - The **V20i** (A3876) uses the same protocol and is expected to work, but hasn't been tested.

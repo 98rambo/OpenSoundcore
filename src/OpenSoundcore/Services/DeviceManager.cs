@@ -30,6 +30,8 @@ public sealed class DeviceManager : IDisposable
     private int _failures;
     private DateTime _nextAttempt = DateTime.MinValue;
     private DateTime? _linkUpAt;
+    /// <summary>Set while <see cref="SetGamingModeAsync"/> reconnects: the requested value replaces the on-connect default.</summary>
+    private volatile bool _skipGamingDefault;
     private int _linkGeneration;
     private bool _disposed;
 
@@ -294,7 +296,7 @@ public sealed class DeviceManager : IDisposable
                 await TryApplyDefaultAsync("EQ preset " + id, () => session.SetEqualizerAsync(id, null));
         }
 
-        if (c.DefaultGamingMode is "on" or "off" && state.GamingMode != null)
+        if (!_skipGamingDefault && c.DefaultGamingMode is "on" or "off" && state.GamingMode != null)
         {
             bool wanted = c.DefaultGamingMode == "on";
             if (state.GamingMode != wanted) await TryApplyDefaultAsync("gaming mode", () => session.SetGamingModeAsync(wanted));
@@ -361,6 +363,38 @@ public sealed class DeviceManager : IDisposable
     {
         if (IsConnected) await DisconnectAsync(disconnectAudio: true);
         else await ConnectAsync(userInitiated: true);
+    }
+
+    /// <summary>
+    /// Turns gaming mode on or off (settings window, tray, hotkeys, HTTP). For models that only honour the
+    /// change on a fresh control connection (<see cref="VSeries.GamingModeNeedsFreshConnection"/>) the
+    /// connection is reopened first, which takes about a second, exactly like "Apply now" on the
+    /// "On connect" page. The on-connect defaults run during the reconnect, and this value is sent last.
+    /// </summary>
+    public async Task<bool> SetGamingModeAsync(bool enabled)
+    {
+        if (!_demo && _session is { } current && VSeries.GamingModeNeedsFreshConnection(current.Snapshot().ModelId))
+        {
+            _skipGamingDefault = true;
+            try
+            {
+                await ReconnectAsync();
+            }
+            catch (Exception e)
+            {
+                LastError = e.Message;
+                Log.Warn("Reconnect before changing gaming mode failed: " + e.Message);
+                Post(() => Changed?.Invoke());
+                return false;
+            }
+            finally
+            {
+                _skipGamingDefault = false;
+            }
+        }
+        bool ok = await RunAsync(s => s.SetGamingModeAsync(enabled));
+        if (ok) Log.Info($"Gaming mode turned {(enabled ? "on" : "off")}");
+        return ok;
     }
 
     public async Task ReconnectAsync()

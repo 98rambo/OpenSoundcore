@@ -247,7 +247,7 @@ public sealed class TrayController : IDisposable
             if (c.TrayShowEqualizer && state.Equalizer != null) _menu.Items.Add(BuildEqualizerMenu(state.Equalizer));
             if (state.GamingMode != null)
                 _menu.Items.Add(Check(L.T("Gaming mode"), state.GamingMode.Value,
-                    () => _manager.RunAsync(s => s.SetGamingModeAsync(!state.GamingMode.Value))));
+                    () => _manager.SetGamingModeAsync(!state.GamingMode.Value)));
             if (c.TrayShowDualConnect && state.DualConnectionsEnabled != null) _menu.Items.Add(BuildDualMenu(state));
             _menu.Items.Add(new ToolStripSeparator());
         }

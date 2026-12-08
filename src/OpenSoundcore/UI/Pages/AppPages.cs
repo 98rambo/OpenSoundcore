@@ -402,7 +402,7 @@ public sealed class DiagnosticsPage : PageBase
             sb.AppendLine($"EQ: preset 0x{eq.PresetId:X4} ({Names.Preset(eq.PresetId)})  ch1 [{Join(eq.Channel1)}]  ch2 [{Join(eq.Channel2)}]");
         if (s.Buttons != null)
             sb.AppendLine("Buttons: " + string.Join("  ", s.Buttons.Select(b => $"{b.Kind}/{b.Side}={b.Raw:X2}")));
-        sb.AppendLine($"Voice prompt: {s.VoicePrompt}  Gaming: {s.GamingMode}{(VSeries.GamingModeInverted(s.ModelId) ? " (inverted byte)" : "")}  Balance: {s.VolumeBalance}  Auto-off: {s.AutoPowerOff?.Enabled}/{s.AutoPowerOff?.Index}");
+        sb.AppendLine($"Voice prompt: {s.VoicePrompt}  Gaming: {s.GamingMode}  Balance: {s.VolumeBalance}  Auto-off: {s.AutoPowerOff?.Enabled}/{s.AutoPowerOff?.Index}");
         sb.AppendLine($"Multipoint: {s.DualConnectionsEnabled}  devices: {string.Join("; ", s.DualDevices.Select(d => $"{d.Name} {d.MacString} {(d.Connected ? "+" : "-")}"))}");
         sb.AppendLine($"Sound modes: {(s.SoundModes == null ? "not supported" : Hex.Format(s.SoundModes.ToBytes()))}  Lights: {(s.Lights == null ? "none" : $"{s.Lights.Enabled} {s.Lights.Mode}")}");
         foreach (var note in s.ParseNotes) sb.AppendLine("NOTE: " + note);

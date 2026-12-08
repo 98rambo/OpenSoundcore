@@ -190,9 +190,12 @@ public abstract class PageBase : UserControl
     }
 
     /// <summary>Runs a device command and reports failures in the window header.</summary>
-    protected async void RunDevice(Func<SoundcoreSession, Task> action)
+    protected void RunDevice(Func<SoundcoreSession, Task> action) => RunManager(() => Manager.RunAsync(action));
+
+    /// <summary>Runs a device manager operation, shows its error in the window header and refreshes the page.</summary>
+    protected async void RunManager(Func<Task<bool>> action)
     {
-        bool ok = await Manager.RunAsync(action);
+        bool ok = await action();
         if (!ok && FindForm() is MainForm form) form.ShowError(Manager.LastError ?? L.T("Command failed"));
         RefreshPage();
     }

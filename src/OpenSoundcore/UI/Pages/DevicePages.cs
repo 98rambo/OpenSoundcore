@@ -581,7 +581,7 @@ public sealed class OtherPage : PageBase
     {
         AddHeader(L.T("General"));
         _voicePrompt = AddCheck(L.T("Voice prompts"), v => RunDevice(s => s.SetVoicePromptAsync(v)));
-        _gamingMode = AddCheck(L.T("Gaming mode (low latency)"), v => RunDevice(s => s.SetGamingModeAsync(v)));
+        _gamingMode = AddCheck(L.T("Gaming mode (low latency)"), v => RunManager(() => Manager.SetGamingModeAsync(v)));
         AddNote(L.T("Gaming mode reduces audio latency for games and video at the cost of connection stability."));
 
         AddHeader(L.T("Auto power off"));
